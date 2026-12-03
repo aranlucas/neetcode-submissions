@@ -5,6 +5,23 @@ Manage GitHub Sync through [NeetCode's settings](https://neetcode.io/profile/git
 Saved attempts are grouped by problem under [Data Structures & Algorithms](Data%20Structures%20%26%20Algorithms/).
 See the [feature roadmap](ROADMAP.md) for planned study notes and comparisons.
 
+## Run CI locally
+
+With Python 3 and a HotSpot JDK 17 such as Temurin on `PATH`, run the same
+checks as the hosted `ci` job from the integration checkout:
+
+```sh
+git diff --check HEAD^ HEAD
+python3 scripts/check_submissions.py
+```
+
+To install the Git hooks, use Git 2.38 or newer and [hk](https://hk.jdx.dev/)
+2.15 or newer, then run `hk install`. Before a commit, the hook checks staged
+patch whitespace. Before a push, it checks the outgoing branch commits in a
+temporary checkout. Pull request branches use the locally known `origin/main`
+as the integration base, so fetch `main` before verifying against its latest
+revision.
+
 ## Try a Java submission locally
 
 The checked-in `submission-*.java` files are judge snippets: they each define `Solution`, omit

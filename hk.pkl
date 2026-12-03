@@ -1,0 +1,19 @@
+amends "hk:/Config.pkl"
+
+hooks {
+  ["pre-commit"] {
+    steps {
+      ["patch-whitespace"] {
+        check = "git diff --cached --check"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["ci"] {
+        check = "bash scripts/check-push.sh"
+        stdin = "{{hook_stdin}}"
+      }
+    }
+  }
+}
