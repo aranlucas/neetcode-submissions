@@ -8,6 +8,9 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Each worker runs short-lived JVMs. Use one processor per JVM and limit JIT
+# compilation to the startup-oriented tier.
+JVM_OPTIONS = ("-XX:ActiveProcessorCount=1", "-XX:TieredStopAtLevel=1")
 
 
 def check_submission(submission):
@@ -22,13 +25,19 @@ def check_submission(submission):
             "import java.util.*;\n" + submission.read_text(encoding="utf-8"),
             encoding="utf-8",
         )
+        compiler_options = [f"-J{option}" for option in JVM_OPTIONS]
         subprocess.run(
-            ["javac", "-d", directory, str(work / "Solution.java"), str(fixture)],
+            [
+                "javac", *compiler_options, "-d", directory,
+                str(work / "Solution.java"), str(fixture),
+            ],
             check=True,
             timeout=30,
         )
         subprocess.run(
-            ["java", "-cp", directory, "BehaviorTest"], check=True, timeout=30
+            ["java", *JVM_OPTIONS, "-cp", directory, "BehaviorTest"],
+            check=True,
+            timeout=30,
         )
 
 
