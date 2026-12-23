@@ -28,14 +28,14 @@ def check_submission(submission):
         compiler_options = [f"-J{option}" for option in JVM_OPTIONS]
         subprocess.run(
             [
-                "javac", *compiler_options, "-d", directory,
+                "javac", *compiler_options, "--release", "17", "-d", directory,
                 str(work / "Solution.java"), str(fixture),
             ],
             check=True,
             timeout=30,
         )
         subprocess.run(
-            ["java", *JVM_OPTIONS, "-cp", directory, "BehaviorTest"],
+            ["java", "-ea", *JVM_OPTIONS, "-cp", directory, "BehaviorTest"],
             check=True,
             timeout=30,
         )

@@ -13,6 +13,7 @@ checks as the hosted `ci` job from the integration checkout:
 ```sh
 git diff --check HEAD^ HEAD
 python3 scripts/check_submissions.py
+python3 scripts/test_check_submissions.py
 ```
 
 To install the Git hooks, use Git 2.38 or newer and [hk](https://hk.jdx.dev/)
@@ -49,9 +50,9 @@ new Solution().hasDuplicate(new int[] {1, 2, 3})
 
 The two expressions should print `true` and `false`. Start a fresh JShell
 session when switching submissions. These are manual smoke checks. CI compiles
-every saved attempt in isolation
-with the judge's `java.util` imports and runs the problem's colocated
-`BehaviorTest.java`. Fixtures check example outcomes and edge cases without
+every saved attempt in isolation with `--release 17` and the judge's
+`java.util` imports. It runs the colocated `BehaviorTest.java` with Java
+assertions enabled. Fixtures check example outcomes and edge cases without
 requiring a particular output order where the judge permits any order. When
 sync adds a new problem, add its behavior fixture; a missing fixture fails CI.
 Original submissions remain unchanged. CI does not measure code coverage.

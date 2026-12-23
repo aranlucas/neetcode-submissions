@@ -36,4 +36,6 @@ jobs:
           java-version: '17'
 
       - name: Check submission behavior
-        run: python3 scripts/check_submissions.py
+        run: |
+          python3 scripts/check_submissions.py
+          python3 scripts/test_check_submissions.py
