@@ -19,6 +19,9 @@ check_branch() (
     git read-tree "$tree"
     git checkout-index --all --prefix="$temp/checkout/"
     python3 "$temp/checkout/scripts/check_submissions.py"
+    if [[ -f "$temp/checkout/scripts/test_check_submissions.py" ]]; then
+        python3 "$temp/checkout/scripts/test_check_submissions.py"
+    fi
 )
 
 while read -r local_ref local_sha remote_ref _; do
