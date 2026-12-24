@@ -26,13 +26,22 @@ class SubmissionChecks(unittest.TestCase):
                 [sys.executable, runner], capture_output=True, text=True
             )
 
-    def test_rejects_api_added_after_java_17(self):
+    def test_accepts_java_21_api(self):
         result = self.run_attempt(
             "class Solution { int first(List<Integer> xs) { return xs.getFirst(); } }",
-            "new Solution().first(java.util.List.of(1));",
+            "assert new Solution().first(java.util.List.of(1, 2)) == 1;",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_api_added_after_java_25(self):
+        # Comparator.max was added in Java 26.
+        result = self.run_attempt(
+            "class Solution { int larger(int a, int b) {"
+            " return Comparator.<Integer>naturalOrder().max(a, b); } }",
+            "new Solution().larger(1, 2);",
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("getFirst", result.stderr)
+        self.assertIn("max", result.stderr)
 
     def test_failed_java_assertion_fails_check(self):
         result = self.run_attempt("class Solution {}", 'assert false : "fixture failed";')
