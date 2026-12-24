@@ -31,7 +31,7 @@ Ready when it prints `javac 25` or higher. On macOS `java_home` can hand back an
 2. Check them all. Expect `exit 0` and one `Checking` line per submission.
 
    ```sh
-   python3 scripts/check_submissions.py; echo "exit $?"
+   node scripts/check_submissions.mjs; echo "exit $?"
    ```
 
 3. Prove the check can fail. In the copy, make one submission compare lengths only and remove another problem's fixture. Expect `exit 1`, `AssertionError: Letter multiplicity`, `Missing behavior fixture`, and only those two submissions listed as `Failed`.
@@ -39,7 +39,7 @@ Ready when it prints `javac 25` or higher. On macOS `java_home` can hand back an
    ```sh
    perl -pi -e 's/return Arrays\.equals.*/return true;/' "$OUT/$P/submission-4.java"
    rm "$OUT/Data Structures & Algorithms/eating-bananas/BehaviorTest.java"
-   python3 "$OUT/scripts/check_submissions.py" 2>&1 | grep -E 'AssertionError|^Failed'; echo "exit ${pipestatus[1]:-${PIPESTATUS[0]}}"
+   node "$OUT/scripts/check_submissions.mjs" 2>&1 | grep -E 'AssertionError|^Failed'; echo "exit ${pipestatus[1]:-${PIPESTATUS[0]}}"
    ```
 
    For a new fixture, do the same with the mistake that fixture is meant to catch.

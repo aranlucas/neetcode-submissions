@@ -7,13 +7,13 @@ See the [feature roadmap](ROADMAP.md) for planned study notes and comparisons.
 
 ## Run CI locally
 
-With Python 3 and a HotSpot JDK 25 or newer, such as Temurin, on `PATH`, run
+With Node.js 22 or newer and a HotSpot JDK 25 or newer, such as Temurin, on `PATH`, run
 the same checks as the hosted `ci` job from the integration checkout:
 
 ```sh
 git diff --check HEAD^ HEAD
-python3 scripts/check_submissions.py
-python3 scripts/test_check_submissions.py
+node scripts/check_submissions.mjs
+node --test scripts/check_submissions.test.mjs
 ```
 
 To install the Git hooks, use Git 2.38 or newer and [hk](https://hk.jdx.dev/)
