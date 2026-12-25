@@ -12,7 +12,7 @@ Saved submissions are history: never edit them. Run everything from the reposito
 Needs Python 3 and JDK 25 or newer. The run uses a copy of your working tree, without ignored files and `.env*`, and a temporary home folder. The checkout and your caches stay untouched, and two runs can go side by side.
 
 ```sh
-REPO=$(git rev-parse --show-toplevel); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d); CHECKED= JDK=
+REPO=$(git rev-parse --show-toplevel); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d) && : > "$RUN/.verify-run" || RUN=; CHECKED= JDK=
 for d in "$JAVA_HOME" "$(/usr/libexec/java_home -v 25 2> /dev/null)" ~/.local/share/mise/installs/java/temurin-25; do
   "$d/bin/javac" -version 2>&1 | grep -qE '^javac (2[5-9]|[3-9][0-9])' && JDK=$d && break
 done
@@ -97,7 +97,7 @@ mine() {
 }
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(mine)" ] && break; kill $(mine) 2> /dev/null; sleep 0.5; done
 mine | xargs kill -9 2> /dev/null; sleep 0.2; [ -n "$RUN" ] && [ -z "$(mine)" ] && echo "nothing of this run is left"
-rm -rf "${RUN:?}"
+[ -f "${RUN:?}/.verify-run" ] && rm -rf "$RUN"
 ls "${EVIDENCE:?}"; echo "evidence: $EVIDENCE"; git status --short
 ```
 
