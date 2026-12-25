@@ -19,26 +19,30 @@ done
 iso() { env -i HOME="$RUN/home" TMPDIR="$RUN/tmp" JAVA_HOME="$JDK" PATH="$JDK/bin:$PATH" JAVA_TOOL_OPTIONS="-Duser.home=$RUN/home -Djava.io.tmpdir=$RUN/tmp" "$@" < /dev/null; }
 files() { (cd "$REPO" && git ls-files -z -co --exclude-standard -x '.env*' | while IFS= read -r -d '' f; do [ ! -f "$f" ] || printf '%s\0' "$f"; done); }
 sums() { files | (cd "$REPO" && xargs -0 shasum); }
+snapshot() { (cd "$RUN/$1" && find . -type f -exec shasum {} + | sort | shasum); }
 step() {
   [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed" >&2; return 1; }
-  local copy=$1 out=$EVIDENCE/$2.txt code; shift 2
+  local copy=$1 name=$2 out=$EVIDENCE/$2.txt code was; shift 2
+  [ "$name" != plant ] || was=$(snapshot "$copy")
   (cd "$RUN/$copy" && iso "$@") > "$out" 2>&1; code=$?
-  grep -v '^Picked up' "$out"; echo "exit $code"; return $code
+  grep -v '^Picked up' "$out"
+  [ "$name" != plant ] || [ "$was" != "$(snapshot "$copy")" ] || { echo "FAILED: this planted nothing"; code=1; }
+  echo "exit $code"; return $code
 }
 launch() {
   [ -n "$REPO" ] && [ -n "$RUN" ] && mkdir -p "$EVIDENCE" "$RUN/app" "$RUN/home" "$RUN/tmp" && sums > "$RUN/sums" &&
-    files | tar -C "$REPO" --null -T - -cf - | tar -xf - -C "$RUN/app" && cp -R "$RUN/app" "$RUN/broken"
+    files | tar -C "$REPO" --null -T - -cf "$RUN/copy.tar" && tar -xf "$RUN/copy.tar" -C "$RUN/app" && cp -R "$RUN/app" "$RUN/broken"
 }
-launch; echo "launch $?"; echo "RUN=$RUN EVIDENCE=$EVIDENCE"
+echo "RUN=$RUN EVIDENCE=$EVIDENCE"; launch; echo "launch $?"
 ```
 
-`launch 0` means the copy is ready. If not, clean up and stop. Keep the last line: a new shell needs it for Clean up.
+`launch 0` means the copy is ready. If not, clean up and stop. Keep the `RUN=` line: a new shell needs it for Clean up.
 
 ## Doctor
 
 ```sh
 checks() {
-  iso javac -version 2>&1 | grep -E '^javac (2[5-9]|[3-9][0-9])' &&
+  { iso javac -version 2>&1 | grep -E '^javac (2[5-9]|[3-9][0-9])' || { echo "needs JDK 25 or newer: install it or set JAVA_HOME"; false; }; } &&
     [ -s "$RUN/sums" ] && sums | cmp - "$RUN/sums" && echo "checkout unchanged since Launch" &&
     (cd "$RUN/app" && shasum -c --quiet "$RUN/sums") && echo "copy matches checkout" &&
     (cd "$RUN/app" && iso python3 scripts/test_check_submissions.py) && echo "checker rejects bad attempts"
@@ -47,7 +51,7 @@ doctor() { CHECKED=; checks > "${EVIDENCE:?run Launch first}/doctor.txt" 2>&1 &&
 doctor
 ```
 
-Expect `javac 25` or higher, then `checkout unchanged since Launch`, `copy matches checkout` and `checker rejects bad attempts`. The checks stop at the first that fails. If you edit the checkout, run Launch and Doctor again.
+Expect `javac 25` or higher, then `checkout unchanged since Launch`, `copy matches checkout` and `checker rejects bad attempts`. The checks stop at the first that fails. If you edit the checkout, run Clean up, then Launch and Doctor again.
 
 ## Drive
 
@@ -82,20 +86,22 @@ step broken wrong python3 scripts/check_submissions.py
 
 For a new fixture, plant the mistake that it is meant to catch.
 
-
 ## Clean up
 
 Works after a failed Launch, or after `kill -9`. In a new shell, first set `RUN` and `EVIDENCE` to the values that Launch printed.
 
 ```sh
-mine() { ps -axww -o pid=,command= | awk -v run="${RUN##*/}/" 'run != "/" && index($0, run) && $2 ~ /(^|\/)(java|javac|[Pp]ython[0-9.]*)$/ { print $1 }'; }
+mine() {
+  ps -axww -o pid=,command= | awk -v run="${RUN##*/}/" 'run != "/" && index($0, run) && $2 ~ /(^|\/)(java|javac|[Pp]ython[0-9.]*)$/ { print $1 }'
+  lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null | awk -v run="/${RUN##*/}/" -v me=$$ '/^p/ { p = substr($0, 2) } /^n/ && run != "//" && index($0 "/", run) && p != me { print p }'
+}
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(mine)" ] && break; kill $(mine) 2> /dev/null; sleep 0.5; done
-mine | xargs kill -9 2> /dev/null; sleep 0.2; [ -z "$(mine)" ] && echo "nothing of this run is left"
+mine | xargs kill -9 2> /dev/null; sleep 0.2; [ -n "$RUN" ] && [ -z "$(mine)" ] && echo "nothing of this run is left"
 rm -rf "${RUN:?}"
 ls "${EVIDENCE:?}"; echo "evidence: $EVIDENCE"; git status --short
 ```
 
-It stops only programs that run from this run's own folder. Keep `$EVIDENCE`. The checkout must show only your own changes.
+It stops only programs that run from, or stand in, this run's own folder. Keep `$EVIDENCE`. The checkout must show only your own changes.
 
 ## Report
 
