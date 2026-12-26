@@ -95,20 +95,26 @@ Works after a failed Launch, or after `kill -9`. In a new shell, paste the whole
 ```sh
 mine() (
   set -o pipefail
-  { ps -axww -o pid=,command= && echo '=cwd' && lsof -a -u "$(id -u)" -d cwd -Fpn; } |
-    awk -v run="$RUN/" -v me=$$ '
+  { ps -ax -o pid= && echo '=cwd' && lsof -a -u "$(id -u)" -d cwd -Fpn; } |
+    awk -v run="$RUN/" -v me=$$ -v prior="$1" '
       /^=cwd$/ { cwd = 1; next }
-      !cwd { if ($1 == me) shell = 1; if ($2 ~ /(^|\/)(java|javac|[Pp]ython[0-9.]*)$/ && index($0, run)) hit[$1] = 1; next }
+      !cwd { live[$1] = 1; next }
       /^p[0-9]+$/ { p = substr($0, 2) }
       /^n/ { if (p == me) here = 1; if (index(substr($0, 2) "/", run) == 1) hit[p] = 1 }
-      END { if (!shell || !here) exit 1; for (p in hit) if (p ~ /^[0-9]+$/ && p != me && p+0 > 1) print p }'
+      END {
+        if (!live[me] || !here || hit[me]) exit 1
+        split(prior, old)
+        for (i in old) if (live[old[i]] && !hit[old[i]]) exit 1
+        for (p in hit) if (p != me && p+0 > 1) print p
+      }'
 )
 clean_up() {
-  local ids i
-  [ -n "$RUN" ] && [ -n "$SESSION" ] && [ ! -L "$RUN" ] && [ -f "$RUN/.verify-run" ] &&
+  local ids= i
+  [ -n "$RUN" ] && [ -n "$SESSION" ] && [ ! -L "$RUN" ] &&
+    [ ! -L "$RUN/.verify-run" ] && [ -f "$RUN/.verify-run" ] &&
     [ "$(cat "$RUN/.verify-run")" = "$SESSION $RUN" ] || { echo "STOP: wrong run"; return 1; }
   for i in 1 2 3 4 5 6 7 8 9 10 KILL check; do
-    ids=$(mine) || { echo "STOP: cannot verify processes"; return 1; }
+    ids=$(mine "$ids") || { echo "STOP: cannot verify processes"; return 1; }
     [ -n "$ids" ] || break
     [ "$i" != check ] || { echo "STILL RUNNING: $ids"; return 1; }
     if [ "$i" = KILL ]; then echo "$ids" | xargs kill -9; else echo "$ids" | xargs kill; fi
@@ -120,7 +126,7 @@ clean_up() {
 clean_up
 ```
 
-It stops only programs that run from, or stand in, this run's own folder. Keep `$EVIDENCE`. The checkout must show only your own changes.
+It stops only processes whose working directory is this run’s folder or a directory inside it. If a live child loses its directory record, stop and inspect it before retrying. Keep `$EVIDENCE`. The checkout must show only your own changes.
 
 ## Report
 
