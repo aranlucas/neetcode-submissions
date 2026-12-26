@@ -12,7 +12,9 @@ Saved submissions are history: never edit them. Run everything from the reposito
 Needs Python 3 and JDK 25 or newer. The run uses a copy of your working tree, without ignored files and `.env*`, and a temporary home folder. The checkout and your caches stay untouched, and two runs can go side by side.
 
 ```sh
-REPO=$(git rev-parse --show-toplevel); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; RUN=$(mktemp -d) && : > "$RUN/.verify-run" || RUN=; CHECKED= JDK=
+REPO=$(git rev-parse --show-toplevel); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; CHECKED= JDK=
+RUN=$(mktemp -d) && RUN=$(cd "$RUN" && pwd -P) && SESSION=$(uuidgen) &&
+  printf '%s\n' "$SESSION $RUN" > "$RUN/.verify-run" || RUN=
 for d in "$JAVA_HOME" "$(/usr/libexec/java_home -v 25 2> /dev/null)" ~/.local/share/mise/installs/java/temurin-25; do
   "$d/bin/javac" -version 2>&1 | grep -qE '^javac (2[5-9]|[3-9][0-9])' && JDK=$d && break
 done
@@ -33,7 +35,7 @@ launch() {
   [ -n "$REPO" ] && [ -n "$RUN" ] && mkdir -p "$EVIDENCE" "$RUN/app" "$RUN/home" "$RUN/tmp" && sums > "$RUN/sums" &&
     files | tar -C "$REPO" --null -T - -cf "$RUN/copy.tar" && tar -xf "$RUN/copy.tar" -C "$RUN/app" && cp -R "$RUN/app" "$RUN/broken"
 }
-echo "RUN=$RUN EVIDENCE=$EVIDENCE"; launch; echo "launch $?"
+echo "RUN=$RUN SESSION=$SESSION EVIDENCE=$EVIDENCE"; launch; echo "launch $?"
 ```
 
 `launch 0` means the copy is ready. If not, clean up and stop. Keep the `RUN=` line: a new shell needs it for Clean up.
@@ -88,17 +90,34 @@ For a new fixture, plant the mistake that it is meant to catch.
 
 ## Clean up
 
-Works after a failed Launch, or after `kill -9`. In a new shell, first set `RUN` and `EVIDENCE` to the values that Launch printed.
+Works after a failed Launch, or after `kill -9`. In a new shell, paste the whole `RUN=` line from Launch first.
 
 ```sh
-mine() {
-  ps -axww -o pid=,command= | awk -v run="${RUN##*/}/" 'run != "/" && index($0, run) && $2 ~ /(^|\/)(java|javac|[Pp]ython[0-9.]*)$/ { print $1 }'
-  lsof -a -u "$(id -u)" -d cwd -Fpn 2> /dev/null | awk -v run="/${RUN##*/}/" -v me=$$ '/^p/ { p = substr($0, 2) } /^n/ && run != "//" && index($0 "/", run) && p != me { print p }'
+mine() (
+  set -o pipefail
+  { ps -axww -o pid=,command= && echo '=cwd' && lsof -a -u "$(id -u)" -d cwd -Fpn; } |
+    awk -v run="$RUN/" -v me=$$ '
+      /^=cwd$/ { cwd = 1; next }
+      !cwd { if ($1 == me) shell = 1; if ($2 ~ /(^|\/)(java|javac|[Pp]ython[0-9.]*)$/ && index($0, run)) hit[$1] = 1; next }
+      /^p[0-9]+$/ { p = substr($0, 2) }
+      /^n/ { if (p == me) here = 1; if (index(substr($0, 2) "/", run) == 1) hit[p] = 1 }
+      END { if (!shell || !here) exit 1; for (p in hit) if (p ~ /^[0-9]+$/ && p != me && p+0 > 1) print p }'
+)
+clean_up() {
+  local ids i
+  [ -n "$RUN" ] && [ -n "$SESSION" ] && [ ! -L "$RUN" ] && [ -f "$RUN/.verify-run" ] &&
+    [ "$(cat "$RUN/.verify-run")" = "$SESSION $RUN" ] || { echo "STOP: wrong run"; return 1; }
+  for i in 1 2 3 4 5 6 7 8 9 10 KILL check; do
+    ids=$(mine) || { echo "STOP: cannot verify processes"; return 1; }
+    [ -n "$ids" ] || break
+    [ "$i" != check ] || { echo "STILL RUNNING: $ids"; return 1; }
+    if [ "$i" = KILL ]; then echo "$ids" | xargs kill -9; else echo "$ids" | xargs kill; fi
+    sleep 0.5
+  done
+  rm -rf "${RUN:?}" && echo "nothing of this run is left" &&
+    ls "${EVIDENCE:?}" && echo "evidence: $EVIDENCE" && git status --short
 }
-for i in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(mine)" ] && break; kill $(mine) 2> /dev/null; sleep 0.5; done
-mine | xargs kill -9 2> /dev/null; sleep 0.2; [ -n "$RUN" ] && [ -z "$(mine)" ] && echo "nothing of this run is left"
-[ -f "${RUN:?}/.verify-run" ] && rm -rf "$RUN"
-ls "${EVIDENCE:?}"; echo "evidence: $EVIDENCE"; git status --short
+clean_up
 ```
 
 It stops only programs that run from, or stand in, this run's own folder. Keep `$EVIDENCE`. The checkout must show only your own changes.
