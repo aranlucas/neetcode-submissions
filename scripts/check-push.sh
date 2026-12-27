@@ -18,9 +18,9 @@ check_branch() (
     export GIT_INDEX_FILE="$temp/index"
     git read-tree "$tree"
     git checkout-index --all --prefix="$temp/checkout/"
-    python3 "$temp/checkout/scripts/check_submissions.py"
-    if [[ -f "$temp/checkout/scripts/test_check_submissions.py" ]]; then
-        python3 "$temp/checkout/scripts/test_check_submissions.py"
+    node "$temp/checkout/scripts/check_submissions.mjs"
+    if [[ -f "$temp/checkout/scripts/check_submissions.test.mjs" ]]; then
+        node --test "$temp/checkout/scripts/check_submissions.test.mjs"
     fi
 )
 

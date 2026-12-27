@@ -9,7 +9,7 @@ Saved submissions are history: never edit them. Run everything from the reposito
 
 ## Launch
 
-Needs Python 3 and JDK 25 or newer. The run uses a copy of your working tree, without ignored files and `.env*`, and a temporary home folder. The checkout and your caches stay untouched, and two runs can go side by side.
+Needs Node.js 24 and JDK 25 or newer. The run uses a copy of your working tree, without ignored files and `.env*`, and a temporary home folder. The checkout and your caches stay untouched, and two runs can go side by side.
 
 ```sh
 REPO=$(git rev-parse --show-toplevel); EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)}; CHECKED= JDK=
@@ -47,7 +47,7 @@ checks() {
   { iso javac -version 2>&1 | grep -E '^javac (2[5-9]|[3-9][0-9])' || { echo "needs JDK 25 or newer: install it or set JAVA_HOME"; false; }; } &&
     [ -s "$RUN/sums" ] && sums | cmp - "$RUN/sums" && echo "checkout unchanged since Launch" &&
     (cd "$RUN/app" && shasum -c --quiet "$RUN/sums") && echo "copy matches checkout" &&
-    (cd "$RUN/app" && iso python3 scripts/test_check_submissions.py) && echo "checker rejects bad attempts"
+    (cd "$RUN/app" && iso node --test scripts/check_submissions.test.mjs) && echo "checker rejects bad attempts"
 }
 doctor() { CHECKED=; checks > "${EVIDENCE:?run Launch first}/doctor.txt" 2>&1 && CHECKED=$RUN/app; grep -v '^Picked up' "$EVIDENCE/doctor.txt"; [ -n "$CHECKED" ] || { echo "STOP: Doctor failed"; return 1; }; }
 doctor
@@ -62,7 +62,7 @@ Expect `javac 25` or higher, then `checkout unchanged since Launch`, `copy match
 1. Check every submission. Expect one `Checking` line per submission and `exit 0`.
 
 ```sh
-step app all python3 scripts/check_submissions.py
+step app all node scripts/check_submissions.mjs
 ```
 
 2. Call one submission by hand. Expect `true`, `false`, `false`. Swap in the problem you changed, and add inputs that its `BehaviorTest.java` does not have.
@@ -83,7 +83,7 @@ step app by-hand sh -c 'cat "$1" >> Try.java && java Try.java' sh "$P/submission
 ```sh
 step broken plant perl -pi -e 's/return Arrays\.equals.*/return true;/' "$P/submission-4.java"
 step broken plant rm 'Data Structures & Algorithms/eating-bananas/BehaviorTest.java'
-step broken wrong python3 scripts/check_submissions.py
+step broken wrong node scripts/check_submissions.mjs
 ```
 
 For a new fixture, plant the mistake that it is meant to catch.
