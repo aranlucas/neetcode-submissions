@@ -37,5 +37,5 @@ jobs:
 
       - name: Check submission behavior
         run: |
-          python3 scripts/check_submissions.py
-          python3 scripts/test_check_submissions.py
+          node scripts/check_submissions.mjs
+          node --test scripts/check_submissions.test.mjs

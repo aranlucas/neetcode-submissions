@@ -6,12 +6,12 @@ Saved attempts are grouped by problem under [Data Structures & Algorithms](Data%
 
 ## Run CI locally
 
-With Python 3 and a HotSpot JDK 25 or newer on `PATH`:
+With Node.js 24 and a HotSpot JDK 25 or newer on `PATH`:
 
 ```sh
 git diff --check HEAD^ HEAD
-python3 scripts/check_submissions.py
-python3 scripts/test_check_submissions.py
+node scripts/check_submissions.mjs
+node --test scripts/check_submissions.test.mjs
 ```
 
 CI compiles each attempt in isolation and runs the colocated `BehaviorTest.java`.
