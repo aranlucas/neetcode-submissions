@@ -4,6 +4,10 @@ Personal solution archive synced from [NeetCode.io](https://neetcode.io).
 Manage GitHub Sync through [NeetCode's settings](https://neetcode.io/profile/github).
 Saved attempts are grouped by problem under [Data Structures & Algorithms](Data%20Structures%20%26%20Algorithms/).
 
+Open [Duplicate Integer](Data%20Structures%20%26%20Algorithms/duplicate-integer/) to see the layout. Read its [behavior checks](Data%20Structures%20%26%20Algorithms/duplicate-integer/BehaviorTest.java), then [run one attempt](#try-a-java-submission-locally) and compare its output with the expected cases.
+
+![Wooden counters form a binary tree on a blue work surface.](docs/images/cover.jpg)
+
 ## Run CI locally
 
 With Node.js 24 and a HotSpot JDK 25 or newer on `PATH`:
