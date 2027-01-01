@@ -1,0 +1,2 @@
+# Synced judge snippets are saved exactly as submitted, including whitespace.
+submission-*.java -whitespace
